@@ -7,7 +7,7 @@ require (
 	github.com/google/go-github/v69 v69.2.0
 	github.com/hashicorp/go-version v1.9.0
 	github.com/hashicorp/hcl/v2 v2.26.0
-	github.com/zclconf/go-cty v1.20.0
+	github.com/zclconf/go-cty v1.20.1
 	golang.org/x/oauth2 v0.38.0
 )
 
