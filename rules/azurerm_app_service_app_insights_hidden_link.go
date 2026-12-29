@@ -110,9 +110,19 @@ func (r *AzurermAppServiceAppInsightsHiddenLinkRule) checkResourceType(runner tf
 
 		// Check in app_settings
 		if appSettingsAttr, exists := resource.Body.Attributes[appServiceAppSettingsAttrName]; exists {
-			err := runner.EvaluateExpr(appSettingsAttr.Expr, func(val map[string]string) error {
-				for key := range val {
-					if strings.EqualFold(key, appServiceAppInsightsConnectionKey) || strings.EqualFold(key, appServiceAppInsightsInstrumentKey) {
+			// Only the setting names matter. The values usually reference an
+			// azurerm_application_insights resource, so they are unknown here.
+			err := runner.EvaluateExpr(appSettingsAttr.Expr, func(val cty.Value) error {
+				val, _ = val.UnmarkDeep()
+				if !val.IsKnown() || val.IsNull() || !val.CanIterateElements() {
+					return nil
+				}
+				for it := val.ElementIterator(); it.Next(); {
+					key, _ := it.Element()
+					if !key.IsKnown() || key.IsNull() || key.Type() != cty.String {
+						continue
+					}
+					if strings.EqualFold(key.AsString(), appServiceAppInsightsConnectionKey) || strings.EqualFold(key.AsString(), appServiceAppInsightsInstrumentKey) {
 						hasAppInsights = true
 						break
 					}
@@ -131,10 +141,8 @@ func (r *AzurermAppServiceAppInsightsHiddenLinkRule) checkResourceType(runner tf
 				if block.Type == appServiceSiteConfigAttrName {
 					// Check for application_insights_connection_string
 					if attr, exists := block.Body.Attributes[appServiceSiteConfigAppInsightsConnectionKey]; exists {
-						err := runner.EvaluateExpr(attr.Expr, func(val string) error {
-							if val != "" {
-								hasAppInsights = true
-							}
+						err := runner.EvaluateExpr(attr.Expr, func(val cty.Value) error {
+							hasAppInsights = appServiceAppInsightsValueSet(val)
 							return nil
 						}, nil)
 						if err != nil {
@@ -145,10 +153,8 @@ func (r *AzurermAppServiceAppInsightsHiddenLinkRule) checkResourceType(runner tf
 					// Check for application_insights_key
 					if !hasAppInsights {
 						if attr, exists := block.Body.Attributes[appServiceSiteConfigAppInsightsKey]; exists {
-							err := runner.EvaluateExpr(attr.Expr, func(val string) error {
-								if val != "" {
-									hasAppInsights = true
-								}
+							err := runner.EvaluateExpr(attr.Expr, func(val cty.Value) error {
+								hasAppInsights = appServiceAppInsightsValueSet(val)
 								return nil
 							}, nil)
 							if err != nil {
@@ -224,6 +230,20 @@ func (r *AzurermAppServiceAppInsightsHiddenLinkRule) checkResourceType(runner tf
 	}
 
 	return nil
+}
+
+// appServiceAppInsightsValueSet reports whether a site_config Application Insights
+// argument is set. An unknown value, such as a reference to an
+// azurerm_application_insights resource, counts as set.
+func appServiceAppInsightsValueSet(val cty.Value) bool {
+	val, _ = val.UnmarkDeep()
+	if val.IsNull() {
+		return false
+	}
+	if !val.IsKnown() {
+		return true
+	}
+	return val.Type() == cty.String && val.AsString() != ""
 }
 
 // Check checks whether hidden-link tags are ignored when Application Insights is configured
