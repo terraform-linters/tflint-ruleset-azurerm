@@ -15,6 +15,80 @@ func Test_AzurermAppServiceAppInsightsHiddenLink(t *testing.T) {
 	}{
 		// Linux Web App tests
 		{
+			Name: "Linux Web App - connection string from an unknown value without ignore_changes - should fail",
+			Content: `
+variable "connection_string" {
+  type = string
+}
+
+resource "azurerm_linux_web_app" "example" {
+  app_settings = {
+    "APPLICATIONINSIGHTS_CONNECTION_STRING" = var.connection_string
+  }
+}
+`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewAzurermAppServiceAppInsightsHiddenLinkRule(),
+					Message: "Application Insights hidden-link tags should be included in ignore_changes",
+					Range: hcl.Range{
+						Filename: "resource.tf",
+						Start:    hcl.Pos{Line: 6, Column: 1},
+						End:      hcl.Pos{Line: 6, Column: 43},
+					},
+				},
+			},
+		},
+		{
+			Name: "Linux Web App - site_config connection string from an unknown value without ignore_changes - should fail",
+			Content: `
+variable "connection_string" {
+  type = string
+}
+
+resource "azurerm_linux_web_app" "example" {
+  site_config {
+    application_insights_connection_string = var.connection_string
+  }
+}
+`,
+			Expected: helper.Issues{
+				{
+					Rule:    NewAzurermAppServiceAppInsightsHiddenLinkRule(),
+					Message: "Application Insights hidden-link tags should be included in ignore_changes",
+					Range: hcl.Range{
+						Filename: "resource.tf",
+						Start:    hcl.Pos{Line: 6, Column: 1},
+						End:      hcl.Pos{Line: 6, Column: 43},
+					},
+				},
+			},
+		},
+		{
+			Name: "Linux Web App - app_settings from an unknown variable - should pass",
+			Content: `
+variable "app_settings" {
+  type = map(string)
+}
+
+resource "azurerm_linux_web_app" "example" {
+  app_settings = var.app_settings
+}
+`,
+			Expected: helper.Issues{},
+		},
+		{
+			Name: "Linux Web App - site_config connection string set to null - should pass",
+			Content: `
+resource "azurerm_linux_web_app" "example" {
+  site_config {
+    application_insights_connection_string = null
+  }
+}
+`,
+			Expected: helper.Issues{},
+		},
+		{
 			Name: "Linux Web App - no Application Insights configuration - should pass",
 			Content: `
 resource "azurerm_linux_web_app" "example" {
